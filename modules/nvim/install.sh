@@ -118,6 +118,20 @@ else
 fi
 rm -f "$plugin_log"
 
+# Repair npm-built plugins whose lazy `build` ran before node/npm existed
+# (no module ordering -> nvim can be provisioned before node).
+if command -v npm &>/dev/null; then
+    MDP_APP="$HOME/.local/share/nvim/lazy/markdown-preview.nvim/app"
+    if [[ -d "$MDP_APP" && ! -d "$MDP_APP/node_modules" ]]; then
+        step "Installing markdown-preview.nvim app deps"
+        if (cd "$MDP_APP" && npm install --omit=dev) &>/dev/null; then
+            ok "markdown-preview.nvim deps installed"
+        else
+            warn "markdown-preview.nvim deps failed — run :Lazy build markdown-preview.nvim"
+        fi
+    fi
+fi
+
 # Verify the environment nvim actually sees (rg, tree-sitter CLI, node)
 step "Verifying nvim environment"
 health_log="$(mktemp)"
