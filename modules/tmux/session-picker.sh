@@ -50,7 +50,7 @@ target=$(
                 }
             }' \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
-              --with-nth='5' --nth='5' \
+              --with-nth='5' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-`:down,alt-~:up' \
               --header=' ⌥` next · ⌥~ prev · ⏎ jump · esc cancel' \
