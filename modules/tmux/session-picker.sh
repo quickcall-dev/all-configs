@@ -3,36 +3,37 @@
 # Bound to Option+S in .tmux.conf.local: the tmux equivalent of the macOS
 # Cmd+Tab HUD.
 #
-# Tree layout, sessions sorted MRU-first (session_last_attached):
-#
-#   ● all-configs          ← header: jump to the session's active pane
-#       ├─ 1.1   node      ← children: jump to that exact pane
-#       └─ 1.2   zsh
-#   ○ cconnex              ← single window + single pane: no children
-#
-# Windows with one pane show as `idx:name`; windows with splits expand to
-# one `win.pane` row per pane.
+# Two list modes, switched automatically while you type:
+#   empty query → TREE: session headers (● current / ○ dim, MRU order)
+#                 with aligned ├─/└─ pane children
+#   typing      → FLAT: every row fully qualified (session · idx cmd) so
+#                 fuzzy matches always carry their context
 #
 #   ⌥s  : move DOWN the list — tap repeatedly to walk it,
 #         exactly like tapping Tab while holding Cmd
 #   ⌥S  : move UP
 #   enter      : jump to the highlighted session/window/pane
-#   type       : fuzzy-match the visible rows (session, idx, command)
+#   type       : fuzzy-match (flat mode kicks in)
 #   esc        : cancel
 set -uo pipefail
 
-current=$(tmux display-message -p '#S' 2>/dev/null || true)
 GREEN=$'\033[38;2;111;160;106m'
 DIM=$'\033[38;2;154;151;165m'
 SOFT=$'\033[38;2;122;120;136m'
 RESET=$'\033[0m'
 
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
+
+# Emit rows: <sess>\t<widx>\t<pidx>\t<display label>   ($1 = tree|flat)
 # NOTE: tmux only expands \t in config-file strings, not in -F argv —
 # build tabs with $'\t' so sort/awk/fzf see a real delimiter.
-target=$(
+emit() {
+    local current
+    current=$(tmux display-message -p '#S' 2>/dev/null || true)
     tmux list-panes -a -F "#S"$'\t'"#{session_last_attached}"$'\t'"#{window_index}"$'\t'"#{window_name}"$'\t'"#{window_panes}"$'\t'"#{pane_index}"$'\t'"#{pane_current_command}"$'\t'"#{?window_active,1,0}"$'\t'"#{?pane_active,1,0}" \
         | sort -t$'\t' -k2,2rn -k1,1 -k3,3n -k6,6n \
-        | awk -F'\t' -v cur="$current" -v green="$GREEN" -v dim="$DIM" -v soft="$SOFT" -v reset="$RESET" '
+        | awk -F'\t' -v mode="$1" -v cur="$current" \
+              -v green="$GREEN" -v dim="$DIM" -v soft="$SOFT" -v reset="$RESET" '
             {
                 sess = $1
                 key = sess SUBSEP $3
@@ -46,7 +47,22 @@ target=$(
                 for (s = 1; s <= nsess; s++) {
                     sess = order[s]
                     mark = (sess == cur) ? green "●" reset : dim "○" reset
-                    # header — targets the session'"'"'s active window+pane
+                    if (mode == "flat") {
+                        if (wins[sess] == 1 && count[sess] == 1) {
+                            printf "%s\t%s\t%s\t%s\n", sess, aw[sess], ap[sess], mark " " sess
+                        } else {
+                            for (i = 1; i <= count[sess]; i++) {
+                                split(rows[sess, i], f, "\t")
+                                widx = f[3]; wname = f[4]; wpanes = f[5]; pidx = f[6]; pcmd = f[7]
+                                if (wpanes + 0 > 1) { idx = widx "." pidx; name = pcmd }
+                                else                { idx = widx;          name = wname }
+                                printf "%s\t%s\t%s\t%s\n", sess, widx, pidx, \
+                                    mark " " sess soft "  ·  " sprintf("%-5s", idx) name reset
+                            }
+                        }
+                        continue
+                    }
+                    # tree mode
                     printf "%s\t%s\t%s\t%s\n", sess, aw[sess], ap[sess], mark " " sess
                     if (wins[sess] == 1 && count[sess] == 1) continue
                     for (i = 1; i <= count[sess]; i++) {
@@ -59,11 +75,22 @@ target=$(
                             soft "    " branch " " sprintf("%-5s", idx) name reset
                     }
                 }
-            }' \
+            }'
+}
+
+# Internal mode: fzf reloads call this with the live query.
+if [[ "${1:-}" == "--emit" ]]; then
+    if [[ -z "${2:-}" ]]; then emit tree; else emit flat; fi
+    exit 0
+fi
+
+target=$(
+    emit tree \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
               --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-s:down,alt-S:up' \
+              --bind='change:reload('"$SELF"' --emit "$FZF_QUERY")' \
               --header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel' \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
