@@ -3,58 +3,69 @@
 # Bound to Option+S in .tmux.conf.local: the tmux equivalent of the macOS
 # Cmd+Tab HUD.
 #
-# Every pane of every window of every session is a row, grouped under its
-# session; sessions sorted MRU-first (session_last_attached), then window
-# index, then pane index. Progressive disclosure:
-#   1 window, 1 pane   → just the session name
-#   >1 window          → one row per window:  session · idx:name
-#   >1 pane in window  → one row per pane:    session · win.pane:cmd
+# Tree layout, sessions sorted MRU-first (session_last_attached):
+#
+#   ● all-configs          ← header: jump to the session's active pane
+#       ├─ 1.1   node      ← children: jump to that exact pane
+#       └─ 1.2   zsh
+#   ○ cconnex              ← single window + single pane: no children
+#
+# Windows with one pane show as `idx:name`; windows with splits expand to
+# one `win.pane` row per pane.
 #
 #   ⌥s  : move DOWN the list — tap repeatedly to walk it,
 #         exactly like tapping Tab while holding Cmd
 #   ⌥S  : move UP
 #   enter      : jump to the highlighted session/window/pane
-#   type       : fuzzy-match the visible rows (session, idx:name, cmd)
+#   type       : fuzzy-match the visible rows (session, idx, command)
 #   esc        : cancel
 set -uo pipefail
 
 current=$(tmux display-message -p '#S' 2>/dev/null || true)
 GREEN=$'\033[38;2;111;160;106m'
 DIM=$'\033[38;2;154;151;165m'
+SOFT=$'\033[38;2;122;120;136m'
 RESET=$'\033[0m'
 
 # NOTE: tmux only expands \t in config-file strings, not in -F argv —
 # build tabs with $'\t' so sort/awk/fzf see a real delimiter.
 target=$(
     tmux list-panes -a -F "#S"$'\t'"#{session_last_attached}"$'\t'"#{window_index}"$'\t'"#{window_name}"$'\t'"#{window_panes}"$'\t'"#{pane_index}"$'\t'"#{pane_current_command}"$'\t'"#{?window_active,1,0}"$'\t'"#{?pane_active,1,0}" \
-        | sort -t$'\t' -k2,2rn -k3,3n -k6,6n \
-        | awk -F'\t' -v cur="$current" -v green="$GREEN" -v dim="$DIM" -v reset="$RESET" '
+        | sort -t$'\t' -k2,2rn -k1,1 -k3,3n -k6,6n \
+        | awk -F'\t' -v cur="$current" -v green="$GREEN" -v dim="$DIM" -v soft="$SOFT" -v reset="$RESET" '
             {
-                key = $1 SUBSEP $3
-                if (!(key in seenwin)) { seenwin[key] = 1; wins[$1]++ }
-                rows[NR] = $0
+                sess = $1
+                key = sess SUBSEP $3
+                if (!(key in seenwin)) { seenwin[key] = 1; wins[sess]++ }
+                n = ++count[sess]
+                rows[sess, n] = $0
+                if ($8 == "1" && $9 == "1") { aw[sess] = $3; ap[sess] = $6 }
+                if (!(sess in seen)) { seen[sess] = 1; order[++nsess] = sess }
             }
             END {
-                for (i = 1; i <= NR; i++) {
-                    split(rows[i], f, "\t")
-                    sess = f[1]; widx = f[3]; wname = f[4]; wpanes = f[5]
-                    pidx = f[6]; pcmd = f[7]; wact = f[8]; pact = f[9]
-                    if (wpanes + 0 > 1)
-                        label = sess "  ·  " widx "." pidx ":" pcmd
-                    else if (wins[sess] > 1)
-                        label = sess "  ·  " widx ":" wname
-                    else
-                        label = sess
-                    mark = (sess == cur && wact == "1" && pact == "1") ? green "●" reset : dim "○" reset
-                    printf "%s\t%s\t%s\t%s\t%s\n", mark, sess, widx, pidx, label
+                for (s = 1; s <= nsess; s++) {
+                    sess = order[s]
+                    mark = (sess == cur) ? green "●" reset : dim "○" reset
+                    # header — targets the session'"'"'s active window+pane
+                    printf "%s\t%s\t%s\t%s\n", sess, aw[sess], ap[sess], mark " " sess
+                    if (wins[sess] == 1 && count[sess] == 1) continue
+                    for (i = 1; i <= count[sess]; i++) {
+                        split(rows[sess, i], f, "\t")
+                        widx = f[3]; wname = f[4]; wpanes = f[5]; pidx = f[6]; pcmd = f[7]
+                        branch = (i == count[sess]) ? "└─" : "├─"
+                        if (wpanes + 0 > 1) { idx = widx "." pidx; name = pcmd }
+                        else                { idx = widx;          name = wname }
+                        printf "%s\t%s\t%s\t%s\n", sess, widx, pidx, \
+                            soft "    " branch " " sprintf("%-5s", idx) name reset
+                    }
                 }
             }' \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
-              --with-nth='5' \
+              --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-s:down,alt-S:up' \
               --header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel' \
-              --preview='tmux capture-pane -ep -t {2}:{3}.{4} 2>/dev/null | tail -40' \
+              --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \
               --color='bg:#f4f2f0,bg+:#eae6e2,fg:#7a7888,fg+:#3f3e4a,gutter:#f4f2f0,hl:#6fa06a,hl+:#6fa06a,prompt:#8fb88a,pointer:#6fa06a,header:#9a97a5,border:#dcd8d2,preview-border:#dcd8d2,preview-label:#9a97a5,label:#9a97a5'
@@ -62,8 +73,8 @@ target=$(
 
 [[ -n "$target" ]] || exit 0
 
-sess="$(printf '%s' "$target" | cut -f2)"
-widx="$(printf '%s' "$target" | cut -f3)"
-pidx="$(printf '%s' "$target" | cut -f4)"
+sess="$(printf '%s' "$target" | cut -f1)"
+widx="$(printf '%s' "$target" | cut -f2)"
+pidx="$(printf '%s' "$target" | cut -f3)"
 [[ -n "$sess" && -n "$widx" && -n "$pidx" ]] || exit 0
 exec tmux switch-client -t "$sess" \; select-window -t "$sess:$widx" \; select-pane -t "$sess:$widx.$pidx"
