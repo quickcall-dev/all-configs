@@ -25,7 +25,7 @@
             ]
           },
           {
-            "description": "Caps Lock + b/c/d/f/g/l/m/n/o/p/s/t/w to open or switch to applications",
+            "description": "Caps Lock + b/c/d/e/f/g/l/m/n/o/s/t/w to open or switch to applications",
             "manipulators": [
               {
                 "from": {
@@ -48,7 +48,7 @@
               },
               {
                 "from": {
-                  "key_code": "p",
+                  "key_code": "e",
                   "modifiers": {
                     "mandatory": [
                       "left_control",
@@ -79,7 +79,7 @@
                 },
                 "to": [
                   {
-                    "shell_command": "open -a 'Brave Browser'"
+                    "shell_command": "open -a 'Ardia'"
                   }
                 ],
                 "type": "basic"
@@ -196,7 +196,7 @@
                 },
                 "to": [
                   {
-                    "shell_command": "open -a 'WhatsApp Web'"
+                    "shell_command": "python3 /Users/sagar/.config/karabiner/karabiner_scripts/ardia_open.py 'https://web.whatsapp.com/' default"
                   }
                 ],
                 "type": "basic"
