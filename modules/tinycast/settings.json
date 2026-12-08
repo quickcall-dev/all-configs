@@ -6,13 +6,14 @@
     "popToRootSeconds": 90,
     "escapeKeyBehavior": "navigateBackOrClose",
     "autoSwitchInputSource": null,
-    "supportReminders": true,
+    "supportReminders": false,
     "language": "en"
   },
   "appearance": {
     "theme": "system",
     "animations": true,
-    "interfaceSize": "standard",
+    "iconStyle": "system",
+    "interfaceSize": "large",
     "compactMode": false,
     "compactBarCommands": [
       "command:clipboard-history",
@@ -62,7 +63,7 @@
   "commands": {
     "builtInEnabled": true,
     "builtIn": {},
-    "enabled": false,
+    "enabled": true,
     "showInLauncher": true
   },
   "quicklinks": {
@@ -81,6 +82,8 @@
     "webSearch": false,
     "choices": true,
     "expandsReasoning": false,
+    "usageMenuBar": false,
+    "usageAlerts": true,
     "systemPrompt": "",
     "systemPromptEnabled": true,
     "retentionDays": "forever",
@@ -110,6 +113,7 @@
     "scopes": [
       "~"
     ],
+    "includesHiddenFiles": false,
     "ignorePatterns": [],
     "removedDefaultPatterns": [],
     "showInLauncher": false,
@@ -126,6 +130,7 @@
   "snippets": {
     "showInLauncher": true,
     "folder": null,
+    "defaultAction": "paste",
     "commands": {}
   },
   "navigation": {
