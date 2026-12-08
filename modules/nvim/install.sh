@@ -132,6 +132,27 @@ if command -v npm &>/dev/null; then
     fi
 fi
 
+# markdown-preview.nvim downloads a prebuilt binary via its lazy.nvim build
+# hook; that build can fail silently (network flake), leaving
+# :MarkdownPreviewToggle erroring with "Pre build and node is not found".
+# Verify the binary landed and repair in-place if not.
+step "Verifying markdown-preview binary"
+mkdp_dir="$(nvim --headless '+lua io.write(vim.fn.stdpath("data"))' +qa 2>/dev/null || true)/lazy/markdown-preview.nvim"
+if [[ -d "$mkdp_dir/app" ]]; then
+    if compgen -G "$mkdp_dir/app/bin/markdown-preview-*" >/dev/null; then
+        ok "markdown-preview binary present"
+    else
+        warn "markdown-preview binary missing — fetching prebuilt release"
+        if (cd "$mkdp_dir/app" && bash install.sh) >/dev/null 2>&1; then
+            ok "markdown-preview binary installed"
+        else
+            warn "fetch failed — open nvim and run :MarkdownPreview to retry"
+        fi
+    fi
+else
+    warn "markdown-preview.nvim not installed — open nvim and run :Lazy sync"
+fi
+
 # Verify the environment nvim actually sees (rg, tree-sitter CLI, node)
 step "Verifying nvim environment"
 health_log="$(mktemp)"
