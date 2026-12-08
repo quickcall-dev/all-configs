@@ -10,9 +10,11 @@
 #   >1 window          → one row per window:  session · idx:name
 #   >1 pane in window  → one row per pane:    session · win.pane:cmd
 #
-#   ⌥` (alt-`) : move DOWN the list — tap repeatedly to walk it,
+#   ⌥s or ⌥`  : move DOWN the list — tap repeatedly to walk it,
 #                exactly like tapping Tab while holding Cmd
-#   ⌥~ (alt-~) : move UP
+#                (⌥` is a macOS dead key: works in Ghostty, but VS Code's
+#                terminal can never deliver it — use ⌥s there)
+#   ⌥S or ⌥~  : move UP
 #   enter      : jump to the highlighted session/window/pane
 #   type       : fuzzy-match the visible rows (session, idx:name, cmd)
 #   esc        : cancel
@@ -52,8 +54,8 @@ target=$(
         | fzf --ansi --reverse --cycle --delimiter='\t' \
               --with-nth='5' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
-              --bind='alt-`:down,alt-~:up' \
-              --header=' ⌥` next · ⌥~ prev · ⏎ jump · esc cancel' \
+              --bind='alt-`:down,alt-s:down,alt-~:up,alt-S:up' \
+              --header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel' \
               --preview='tmux capture-pane -ep -t {2}:{3}.{4} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \

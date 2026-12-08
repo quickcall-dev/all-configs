@@ -161,6 +161,13 @@ bind Escape copy-mode
 # NOTE: cmdamn locks Option+Tab globally, so M-Tab never reaches the
 # terminal on this Mac — kept for machines without it (cycles sessions
 # in name order).
+#
+# NOTE: Option+` and Option+Shift+` are macOS DEAD KEYS — VS Code's
+# terminal (Chromium IME layer) can never deliver them (upstream issues
+# #235333/#104488, closed out-of-scope). M-s / M-S are the portable
+# pair: they work in Ghostty AND VS Code (macOptionIsMeta sends ESC+s).
+bind -n M-s display-popup -E -b rounded -T ' sessions ' -S 'fg=#8fb88a' -s 'bg=#f4f2f0,fg=#5c5a6a' -w 75% -h 60% "~/.config/all-configs/tmux-session-picker.sh"
+bind -n M-S switch-client -l
 bind -n M-` display-popup -E -b rounded -T ' sessions ' -S 'fg=#8fb88a' -s 'bg=#f4f2f0,fg=#5c5a6a' -w 75% -h 60% "~/.config/all-configs/tmux-session-picker.sh"
 bind -n M-~ switch-client -l
 bind -n M-Tab  switch-client -n
