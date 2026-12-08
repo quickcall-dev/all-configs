@@ -1,5 +1,8 @@
 {
   "terminal.integrated.gpuAcceleration": "off",
+  // Treat Option as Meta in the terminal (like Ghostty's macos-option-as-alt)
+  // so Option+` reaches tmux as M-` and opens the session HUD.
+  "terminal.integrated.macOptionIsMeta": true,
   "terminal.integrated.profiles.osx": {
     "tmux": {
       "path": "tmux",
