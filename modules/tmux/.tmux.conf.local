@@ -150,9 +150,12 @@ set -g mode-keys vi
 unbind Enter
 bind Escape copy-mode
 
-# ─── Alt+Tab window cycling (no prefix; Option key in Ghostty) ────────
-bind -n M-Tab next-window
-bind -n M-BTab previous-window
+# ─── Alt+Tab cycling (no prefix; Option key in Ghostty) ───────────────
+# One session per project is the norm here, so Alt+Tab cycles SESSIONS
+# (switch-client) — the true alt-tab analog. Windows within a session
+# stay on the default prefix+n / prefix+p.
+bind -n M-Tab switch-client -n
+bind -n M-BTab switch-client -p
 
 # ─── extended-keys fallout guards ─────────────────────────────────────
 # `extended-keys always` delivers S-Enter/S-Space/S-BSpace as CSI-u even
