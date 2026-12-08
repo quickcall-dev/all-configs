@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# tmux session/window picker — fzf popup HUD with live pane previews.
+# tmux session/window/pane picker — fzf popup HUD with live pane previews.
 # Bound to Option+` in .tmux.conf.local: the tmux equivalent of the macOS
 # Cmd+Tab HUD.
 #
-# Every window of every session is its own row, grouped under its session;
-# sessions are sorted MRU-first (session_last_attached), windows by index.
-# Single-window sessions show just the session name.
+# Every pane of every window of every session is a row, grouped under its
+# session; sessions sorted MRU-first (session_last_attached), then window
+# index, then pane index. Progressive disclosure:
+#   1 window, 1 pane   → just the session name
+#   >1 window          → one row per window:  session · idx:name
+#   >1 pane in window  → one row per pane:    session · win.pane:cmd
 #
 #   ⌥` (alt-`) : move DOWN the list — tap repeatedly to walk it,
 #                exactly like tapping Tab while holding Cmd
 #   ⌥~ (alt-~) : move UP
-#   enter      : jump to the highlighted session/window
+#   enter      : jump to the highlighted session/window/pane
 #   type       : filter
 #   esc        : cancel
 set -uo pipefail
@@ -23,25 +26,35 @@ RESET=$'\033[0m'
 # NOTE: tmux only expands \t in config-file strings, not in -F argv —
 # build tabs with $'\t' so sort/awk/fzf see a real delimiter.
 target=$(
-    tmux list-windows -a -F "#S"$'\t'"#{session_last_attached}"$'\t'"#{window_index}"$'\t'"#{window_name}"$'\t'"#{?window_active,1,0}" \
-        | sort -t$'\t' -k2,2rn -k3,3n \
+    tmux list-panes -a -F "#S"$'\t'"#{session_last_attached}"$'\t'"#{window_index}"$'\t'"#{window_name}"$'\t'"#{window_panes}"$'\t'"#{pane_index}"$'\t'"#{pane_current_command}"$'\t'"#{?window_active,1,0}"$'\t'"#{?pane_active,1,0}" \
+        | sort -t$'\t' -k2,2rn -k3,3n -k6,6n \
         | awk -F'\t' -v cur="$current" -v green="$GREEN" -v dim="$DIM" -v reset="$RESET" '
-            { n[$1]++; rows[NR] = $0 }
+            {
+                key = $1 SUBSEP $3
+                if (!(key in seenwin)) { seenwin[key] = 1; wins[$1]++ }
+                rows[NR] = $0
+            }
             END {
                 for (i = 1; i <= NR; i++) {
                     split(rows[i], f, "\t")
-                    sess = f[1]; idx = f[3]; wname = f[4]; active = f[5]
-                    label = (n[sess] > 1) ? sess "  ·  " idx ":" wname : sess
-                    mark  = (sess == cur && active == "1") ? green "●" reset : dim "○" reset
-                    printf "%s\t%s\t%s\t%s\n", mark, sess, idx, label
+                    sess = f[1]; widx = f[3]; wname = f[4]; wpanes = f[5]
+                    pidx = f[6]; pcmd = f[7]; wact = f[8]; pact = f[9]
+                    if (wpanes + 0 > 1)
+                        label = sess "  ·  " widx "." pidx ":" pcmd
+                    else if (wins[sess] > 1)
+                        label = sess "  ·  " widx ":" wname
+                    else
+                        label = sess
+                    mark = (sess == cur && wact == "1" && pact == "1") ? green "●" reset : dim "○" reset
+                    printf "%s\t%s\t%s\t%s\t%s\n", mark, sess, widx, pidx, label
                 }
             }' \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
-              --with-nth='4' \
+              --with-nth='5' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-`:down,alt-~:up' \
               --header=' ⌥` next · ⌥~ prev · ⏎ jump · esc cancel' \
-              --preview='tmux capture-pane -ep -t {2}:{3} 2>/dev/null | tail -40' \
+              --preview='tmux capture-pane -ep -t {2}:{3}.{4} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \
               --color='bg:#f4f2f0,bg+:#eae6e2,fg:#7a7888,fg+:#3f3e4a,gutter:#f4f2f0,hl:#6fa06a,hl+:#6fa06a,prompt:#8fb88a,pointer:#6fa06a,header:#9a97a5,border:#dcd8d2,preview-border:#dcd8d2,preview-label:#9a97a5,label:#9a97a5'
@@ -50,6 +63,7 @@ target=$(
 [[ -n "$target" ]] || exit 0
 
 sess="$(printf '%s' "$target" | cut -f2)"
-idx="$(printf '%s' "$target" | cut -f3)"
-[[ -n "$sess" && -n "$idx" ]] || exit 0
-exec tmux switch-client -t "$sess" \; select-window -t "$sess:$idx"
+widx="$(printf '%s' "$target" | cut -f3)"
+pidx="$(printf '%s' "$target" | cut -f4)"
+[[ -n "$sess" && -n "$widx" && -n "$pidx" ]] || exit 0
+exec tmux switch-client -t "$sess" \; select-window -t "$sess:$widx" \; select-pane -t "$sess:$widx.$pidx"
