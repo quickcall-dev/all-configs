@@ -68,9 +68,21 @@ cp "$SCRIPT_DIR/session-picker.sh" "$PICKER_DEST"
 chmod +x "$PICKER_DEST"
 ok "session picker ${D}→ $PICKER_DEST${R}"
 
-for tool in fzf; do
-    command -v "$tool" &>/dev/null || warn "$tool missing — session picker (Option+\`) needs it"
-done
+# fzf powers the session picker — install if missing, warn if ancient.
+# Version floor 0.54: --preview-label (picker) and --info=hidden need it.
+FZF_MIN_MINOR=54
+if ! command -v fzf &>/dev/null; then
+    warn "fzf missing — session picker (Option+\`) needs it; installing"
+    pkg_install fzf && ok "fzf installed" || warn "fzf install failed"
+fi
+if command -v fzf &>/dev/null; then
+    fzf_minor="$(fzf --version 2>/dev/null | grep -oE '^0\.[0-9]+' | cut -d. -f2)"
+    if [[ -n "$fzf_minor" && "$fzf_minor" -lt "$FZF_MIN_MINOR" ]]; then
+        warn "fzf 0.$fzf_minor is too old for the session picker — upgrade to >= 0.$FZF_MIN_MINOR"
+    else
+        ok "fzf ${D}$(fzf --version | head -1)${R}"
+    fi
+fi
 
 SNIPPET="[ -f \"$HELPERS_DEST\" ] && source \"$HELPERS_DEST\"  # claude-config tmux helpers"
 
