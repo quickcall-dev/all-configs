@@ -150,12 +150,18 @@ set -g mode-keys vi
 unbind Enter
 bind Escape copy-mode
 
-# ─── Alt+Tab cycling (no prefix; Option key in Ghostty) ───────────────
-# One session per project is the norm here, so Alt+Tab cycles SESSIONS
+# ─── Session cycling (no prefix; Option key in Ghostty) ───────────────
+# One session per project is the norm here, so these cycle SESSIONS
 # (switch-client) — the true alt-tab analog. Windows within a session
 # stay on the default prefix+n / prefix+p.
-bind -n M-Tab switch-client -n
+#
+# NOTE: cmdamn locks Option+Tab globally, so M-Tab never reaches the
+# terminal on this Mac — kept for machines without it. The backtick
+# pair is the primary binding here.
+bind -n M-Tab  switch-client -n
 bind -n M-BTab switch-client -p
+bind -n M-`    switch-client -n
+bind -n M-~    switch-client -p
 
 # ─── extended-keys fallout guards ─────────────────────────────────────
 # `extended-keys always` delivers S-Enter/S-Space/S-BSpace as CSI-u even
