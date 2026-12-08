@@ -14,7 +14,7 @@
 #                exactly like tapping Tab while holding Cmd
 #   ⌥~ (alt-~) : move UP
 #   enter      : jump to the highlighted session/window/pane
-#   type       : filter
+#   type       : fuzzy-match the visible rows (session, idx:name, cmd)
 #   esc        : cancel
 set -uo pipefail
 
@@ -50,7 +50,7 @@ target=$(
                 }
             }' \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
-              --with-nth='5' \
+              --with-nth='5' --nth='5' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-`:down,alt-~:up' \
               --header=' ⌥` next · ⌥~ prev · ⏎ jump · esc cancel' \
