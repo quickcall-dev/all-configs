@@ -63,6 +63,26 @@
     },
     "when": "terminalFocus"
   },
+  // Option+` / Option+Shift+` in the terminal: VS Code treats Option as a
+  // character modifier (dead key) so tmux never sees M-` and the session
+  // HUD can't open. Send the Meta sequences explicitly — same effect as
+  // Ghostty's macos-option-as-alt.
+  {
+    "key": "alt+`",
+    "command": "workbench.action.terminal.sendSequence",
+    "args": {
+      "text": "\u001b`"
+    },
+    "when": "terminalFocus"
+  },
+  {
+    "key": "alt+shift+`",
+    "command": "workbench.action.terminal.sendSequence",
+    "args": {
+      "text": "\u001b~"
+    },
+    "when": "terminalFocus"
+  },
   {
     "key": "ctrl+t",
     "command": "workbench.action.toggleMaximizedPanel"
