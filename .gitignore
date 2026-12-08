@@ -17,3 +17,5 @@ __pycache__/
 .claude/
 .openhands/
 skills-lock.json
+secrets/
+*.env
