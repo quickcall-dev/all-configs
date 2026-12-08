@@ -50,11 +50,16 @@
     "command": "-interactive.scrollToTop",
     "when": "activeEditor == 'workbench.editor.interactive'"
   },
+  // Shift+Enter in the terminal: emit the kitty/CSI-u sequence for
+  // Shift+Enter. xterm.js (unlike Ghostty) can't send modified Enter
+  // itself — this is the documented workaround for tmux/pi/Claude Code
+  // (VS Code issue #346391). Inside tmux the S-Enter guard passes it to
+  // extended-key apps (pi, nvim) and degrades to plain Enter in shells.
   {
     "key": "shift+enter",
     "command": "workbench.action.terminal.sendSequence",
     "args": {
-      "text": "\u001b\r"
+      "text": "\u001b[13;2u"
     },
     "when": "terminalFocus"
   },
