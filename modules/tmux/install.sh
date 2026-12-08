@@ -62,6 +62,16 @@ mkdir -p "$(dirname "$HELPERS_DEST")"
 cp "$HELPERS_SRC" "$HELPERS_DEST"
 ok "shell helpers ${D}→ $HELPERS_DEST${R}"
 
+# Session picker (fzf HUD bound to Option+` in .tmux.conf.local)
+PICKER_DEST="$(dirname "$HELPERS_DEST")/tmux-session-picker.sh"
+cp "$SCRIPT_DIR/session-picker.sh" "$PICKER_DEST"
+chmod +x "$PICKER_DEST"
+ok "session picker ${D}→ $PICKER_DEST${R}"
+
+for tool in fzf; do
+    command -v "$tool" &>/dev/null || warn "$tool missing — session picker (Option+\`) needs it"
+done
+
 SNIPPET="[ -f \"$HELPERS_DEST\" ] && source \"$HELPERS_DEST\"  # claude-config tmux helpers"
 
 for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
