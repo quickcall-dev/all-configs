@@ -40,7 +40,13 @@ if [[ -L "$LOCAL_DEST" ]]; then
     cp "$SCRIPT_DIR/.tmux.conf.local" "$LOCAL_DEST"
     ok ".tmux.conf.local ${D}→ ~/.tmux.conf.local (copied — user edits are safe)${R}"
 elif [[ -e "$LOCAL_DEST" ]]; then
-    ok ".tmux.conf.local kept (existing file)${R}"
+    if cmp -s "$LOCAL_DEST" "$SCRIPT_DIR/.tmux.conf.local"; then
+        ok ".tmux.conf.local kept (matches repo)${R}"
+    else
+        warn ".tmux.conf.local kept but differs from repo — new fixes won't apply"
+        warn "diff: ${D}diff $SCRIPT_DIR/.tmux.conf.local $LOCAL_DEST${R}"
+        warn "to adopt the repo version: ${D}cp $SCRIPT_DIR/.tmux.conf.local $LOCAL_DEST && tmux source-file ~/.tmux.conf${R}"
+    fi
 else
     cp "$SCRIPT_DIR/.tmux.conf.local" "$LOCAL_DEST"
     ok ".tmux.conf.local ${D}→ ~/.tmux.conf.local (copied)${R}"

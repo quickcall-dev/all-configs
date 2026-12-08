@@ -74,8 +74,21 @@ setw -g monitor-activity off
 set -g bell-action none
 
 set -g status-position top
-set -g extended-keys on
+# `always` (not `on`): with `on`, tmux only forwards extended keys to apps
+# that request them via tmux's own mechanism. pi/nvim request via the kitty
+# keyboard protocol, which `on` ignores — Shift+Enter would die at the tmux
+# boundary. `always` forwards CSI-u to every pane; see the S-Enter/S-Space/
+# S-BSpace guards below for the shell-side fallout.
+set -g extended-keys always
 set -g extended-keys-format csi-u
+# macOS ncurses lacks xterm-ghostty terminfo (no Smulx), so tmux can't
+# detect that Ghostty supports modified keys — declare it explicitly.
+# Full replace (not `-a`): `.tmux.conf.local` is sourced on every reload and
+# `-as` would append a duplicate entry each time. Base list = tmux defaults.
+# VS Code's integrated terminal reports xterm-256color; keybindings.json
+# there injects Shift+Enter as CSI-u (xterm.js can't send it natively),
+# and this lets tmux parse that sequence.
+set -s terminal-features "xterm*:clipboard:ccolour:cstyle:focus:title,screen*:title,rxvt*:ignorefkeys,xterm-ghostty:extkeys,xterm-256color:extkeys"
 
 setw -g xterm-keys on
 set -as terminal-overrides ',*:kbs=\177'
@@ -136,6 +149,19 @@ bind Q confirm-before -p "kill window? (y/n)" kill-window
 set -g mode-keys vi
 unbind Enter
 bind Escape copy-mode
+
+# ─── Alt+Tab window cycling (no prefix; Option key in Ghostty) ────────
+bind -n M-Tab next-window
+bind -n M-BTab previous-window
+
+# ─── extended-keys fallout guards ─────────────────────────────────────
+# `extended-keys always` delivers S-Enter/S-Space/S-BSpace as CSI-u even
+# to plain shells, which don't understand them. Pass them through to panes
+# that requested extended keys (pi, nvim — pane_key_mode Ext*/Kitty*),
+# degrade to the plain key everywhere else.
+bind -T root S-Enter  if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-Enter'  'send-keys Enter'
+bind -T root S-Space  if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-Space'  'send-keys Space'
+bind -T root S-BSpace if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-BSpace' 'send-keys BSpace'
 
 # ─── Maximize pane ────────────────────────────────────────────────────
 unbind +
