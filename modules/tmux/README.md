@@ -5,10 +5,24 @@ Minimal, vim-style tmux config powered by [oh-my-tmux](https://github.com/gpakos
 ## Install
 
 ```bash
-./install.sh tmux
+./install.sh tmux           # safe install (keeps an existing ~/.tmux.conf.local)
+./install.sh tmux --force   # adopt the repo's ~/.tmux.conf.local (backs up first)
 ```
 
+Requires `fzf >= 0.54` for the session/agent HUD — the installer upgrades
+older distro packages via an upstream binary in `~/.local/bin` on Linux.
+
 ## What's included
+
+### Session & agent HUD
+- **`Option+s`** opens all sessions/windows/panes; **`Option+a`** opens coding agents only.
+- Press **`Option+a`** / **`Option+s`** inside either popup to switch views without closing it.
+- Agents are detected from a single `ps` snapshot walking each pane's process tree
+  (catches agents launched via `sh -c …`, ignores bare `node`/shells). Foreground
+  `ssh` panes show ` ⇢`.
+- Tree session headers show agent counts; pane rows show the agent name and an
+  optional `@agent_state` glyph (`tmux set -p -t <pane> @agent_state "×"`) when set
+  by an external hook — state is never guessed from screen text.
 
 ### Framework
 - **oh-my-tmux** — self-contained tmux framework with Powerline status bar

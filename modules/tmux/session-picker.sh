@@ -28,6 +28,10 @@
 # inferred from screen text.
 set -uo pipefail
 
+# Prefer user-local tools (e.g. fzf >= 0.54 installed by install.sh when the
+# distro package is older).
+export PATH="$HOME/.local/bin:$PATH"
+
 GREEN=$'\033[38;2;111;160;106m'
 DIM=$'\033[38;2;154;151;165m'
 SOFT=$'\033[38;2;122;120;136m'
