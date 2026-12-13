@@ -169,12 +169,28 @@ if [[ "${1:-}" == "--emit" ]]; then
     exit 0
 fi
 
+HEADER_ALL=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
+HEADER_AGENTS=' ↑↓ select · ⏎ jump · esc cancel'
+
+# Inside the popup fzf owns the keyboard, so Option+A / Option+S switch views
+# via fzf transform actions (updating header, reload filter, and nav keys).
+if [[ "${1:-}" == "--switch" ]]; then
+    if [[ "${2:-all}" == "only" ]]; then
+        printf 'change-header(%s)+unbind(alt-s)+rebind(change:reload(%s --emit "$FZF_QUERY" only))+reload(%s --emit "$FZF_QUERY" only)\n' "$HEADER_AGENTS" "$SELF" "$SELF"
+    else
+        printf 'change-header(%s)+rebind(alt-s:down,alt-S:up,change:reload(%s --emit "$FZF_QUERY" all))+reload(%s --emit "$FZF_QUERY" all)\n' "$HEADER_ALL" "$SELF" "$SELF"
+    fi
+    exit 0
+fi
+
 # `all` for Option+S, `only` for Option+A (--only).
 initial_filter="all"
-header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
+header="$HEADER_ALL"
+nav_bind='alt-s:down,alt-S:up'
 if [[ "${1:-}" == "--only" ]]; then
     initial_filter="only"
-    header=' ↑↓ select · ⏎ jump · esc cancel'
+    header="$HEADER_AGENTS"
+    nav_bind="alt-s:transform($SELF --switch all),alt-S:up"
 fi
 
 target=$(
@@ -182,7 +198,8 @@ target=$(
         | fzf --ansi --reverse --cycle --delimiter='\t' \
               --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
-              --bind='alt-s:down,alt-S:up' \
+              --bind="$nav_bind" \
+              --bind="alt-a:transform($SELF --switch only)" \
               --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$initial_filter"')' \
               --header="$header" \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
