@@ -12,9 +12,8 @@
 #   ⌥s  : move DOWN the list — tap repeatedly to walk it,
 #         exactly like tapping Tab while holding Cmd
 #   ⌥S  : move UP
-#   ⇥   : toggle agents-only filter (coding-agent panes + their sessions)
-#         (Option+A opens the popup directly in agents-only mode)
 #   enter      : jump to the highlighted session/window/pane
+#                (Option+A opens the picker filtered to coding agents only)
 #   type       : fuzzy-match (flat mode kicks in)
 #   esc        : cancel
 #
@@ -35,14 +34,6 @@ SOFT=$'\033[38;2;122;120;136m'
 RESET=$'\033[0m'
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-
-state_file() {
-    printf '%s/tmux-session-picker.agents.%s' "${TMPDIR:-/tmp}" "$1"
-}
-
-header_text() {
-    printf ' ⌥s next · ⌥S prev · ⇥ agents: %s · ⏎ jump · esc cancel' "$1"
-}
 
 # Emit rows: <sess>\t<widx>\t<pidx>\t<display label>   ($1 = tree|flat, $2 = all|only)
 # NOTE: tmux only expands \t in config-file strings, not in -F argv —
@@ -172,31 +163,14 @@ emit() {
 
 if [[ "${1:-}" == "--emit" ]]; then
     query="${2:-}"
-    filter="all"
-    if [[ -n "${3:-}" && -f "$(state_file "$3")" ]]; then
-        filter=$(cat "$(state_file "$3")")
-    fi
+    filter="${3:-all}"
     if [[ -z "$query" ]]; then emit tree "$filter"; else emit flat "$filter"; fi
     exit 0
 fi
 
-if [[ "${1:-}" == "--toggle" ]]; then
-    pid="${2:-}"
-    sf="$(state_file "$pid")"
-    if [[ -f "$sf" && "$(cat "$sf")" == "only" ]]; then next_state="all"; else next_state="only"; fi
-    printf '%s\n' "$next_state" > "$sf"
-    printf 'change-header(%s)+reload(%s --emit "$FZF_QUERY" %s)\n' "$(header_text "$next_state")" "$SELF" "$pid"
-    exit 0
-fi
-
-# Initial state: `all` for Option+S, `only` for Option+A (--only).
-# Tab flips the PID-keyed flag file and reloads through the same --emit
-# path so filter state survives fzf reloads.
+# `all` for Option+S, `only` for Option+A (--only).
 initial_filter="all"
 if [[ "${1:-}" == "--only" ]]; then initial_filter="only"; fi
-STATE="$(state_file $$)"
-printf '%s\n' "$initial_filter" > "$STATE"
-trap 'rm -f "$STATE"' EXIT
 
 target=$(
     emit tree "$initial_filter" \
@@ -204,9 +178,8 @@ target=$(
               --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-s:down,alt-S:up' \
-              --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$$"')' \
-              --bind='tab:transform('"$SELF"' --toggle '"$$"')' \
-              --header="$(header_text "$initial_filter")" \
+              --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$initial_filter"')' \
+              --header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel' \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \

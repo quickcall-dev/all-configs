@@ -19,8 +19,8 @@ Minimal, vim-style tmux config powered by [oh-my-tmux](https://github.com/gpakos
 
 | Key | Action |
 |-----|--------|
-| `Option+s` | Session/pane HUD (`Tab` toggles agents-only) |
-| `Option+a` | Agents-only HUD (`Tab` shows all sessions) |
+| `Option+s` | Session/pane HUD |
+| `Option+a` | Agents-only HUD |
 | `Option+Shift+s` | Switch to last session |
 | `prefix \|` | Split horizontal (side-by-side) |
 | `prefix _` | Split vertical (stacked) |
