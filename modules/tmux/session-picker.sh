@@ -96,13 +96,14 @@ emit() {
                         }
                         continue
                     }
-                    # tree mode
+                    # tree mode (in agents-only view every agent row is shown,
+                    # without redundant per-session agent counts)
                     suffix = ""
-                    if (agent_cnt[sess] > 0) {
+                    if (filter != "only" && agent_cnt[sess] > 0) {
                         suffix = soft "  " agent_cnt[sess] " agent" (agent_cnt[sess] == 1 ? "" : "s") reset
                     }
                     printf "%s\t%s\t%s\t%s\n", sess, aw[sess], ap[sess], mark " " sess suffix
-                    if (wins[sess] == 1 && vcnt == 1) continue
+                    if (filter != "only" && wins[sess] == 1 && vcnt == 1) continue
                     for (i = 1; i <= vcnt; i++) {
                         split(vis[i], f, "\t")
                         branch = (i == vcnt) ? "└─" : "├─"
@@ -170,7 +171,11 @@ fi
 
 # `all` for Option+S, `only` for Option+A (--only).
 initial_filter="all"
-if [[ "${1:-}" == "--only" ]]; then initial_filter="only"; fi
+header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
+if [[ "${1:-}" == "--only" ]]; then
+    initial_filter="only"
+    header=' ↑↓ select · ⏎ jump · esc cancel'
+fi
 
 target=$(
     emit tree "$initial_filter" \
@@ -179,7 +184,7 @@ target=$(
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-s:down,alt-S:up' \
               --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$initial_filter"')' \
-              --header=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel' \
+              --header="$header" \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \
