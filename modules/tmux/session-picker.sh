@@ -12,7 +12,8 @@
 #   ⌥s  : move DOWN the list — tap repeatedly to walk it,
 #         exactly like tapping Tab while holding Cmd
 #   ⌥S  : move UP
-#   ^a  : toggle agents-only filter (coding-agent panes + their sessions)
+#   ⇥   : toggle agents-only filter (coding-agent panes + their sessions)
+#         (Option+A opens the popup directly in agents-only mode)
 #   enter      : jump to the highlighted session/window/pane
 #   type       : fuzzy-match (flat mode kicks in)
 #   esc        : cancel
@@ -40,7 +41,7 @@ state_file() {
 }
 
 header_text() {
-    printf ' ⌥s next · ⌥S prev · ^a agents: %s · ⏎ jump · esc cancel' "$1"
+    printf ' ⌥s next · ⌥S prev · ⇥ agents: %s · ⏎ jump · esc cancel' "$1"
 }
 
 # Emit rows: <sess>\t<widx>\t<pidx>\t<display label>   ($1 = tree|flat, $2 = all|only)
@@ -188,21 +189,24 @@ if [[ "${1:-}" == "--toggle" ]]; then
     exit 0
 fi
 
-# Initial state: show all panes; ctrl-a flips the PID-keyed flag file and
-# reloads through the same --emit path so filter state survives fzf reloads.
+# Initial state: `all` for Option+S, `only` for Option+A (--only).
+# Tab flips the PID-keyed flag file and reloads through the same --emit
+# path so filter state survives fzf reloads.
+initial_filter="all"
+if [[ "${1:-}" == "--only" ]]; then initial_filter="only"; fi
 STATE="$(state_file $$)"
-printf 'all\n' > "$STATE"
+printf '%s\n' "$initial_filter" > "$STATE"
 trap 'rm -f "$STATE"' EXIT
 
 target=$(
-    emit tree all \
+    emit tree "$initial_filter" \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
               --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
               --bind='alt-s:down,alt-S:up' \
               --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$$"')' \
-              --bind='ctrl-a:transform('"$SELF"' --toggle '"$$"')' \
-              --header="$(header_text all)" \
+              --bind='tab:transform('"$SELF"' --toggle '"$$"')' \
+              --header="$(header_text "$initial_filter")" \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
               --preview-label=' screen ' \

@@ -167,6 +167,7 @@ bind Escape copy-mode
 # dropped: it's a macOS dead key that VS Code's terminal (Chromium IME
 # layer) can never deliver — upstream #235333/#104488, out-of-scope.
 bind -n M-s display-popup -E -b rounded -T ' sessions ' -S 'fg=#8fb88a' -s 'bg=#f4f2f0,fg=#5c5a6a' -w 75% -h 60% "~/.config/all-configs/tmux-session-picker.sh"
+bind -n M-a display-popup -E -b rounded -T ' agents ' -S 'fg=#8fb88a' -s 'bg=#f4f2f0,fg=#5c5a6a' -w 75% -h 60% "~/.config/all-configs/tmux-session-picker.sh --only"
 bind -n M-S switch-client -l
 bind -n M-Tab  switch-client -n
 bind -n M-BTab switch-client -p
