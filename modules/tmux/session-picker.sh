@@ -35,6 +35,10 @@ RESET=$'\033[0m'
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 
+state_file() {
+    printf '%s/tmux-session-picker.mode.%s' "${TMPDIR:-/tmp}" "$1"
+}
+
 # Emit rows: <sess>\t<widx>\t<pidx>\t<display label>   ($1 = tree|flat, $2 = all|only)
 # NOTE: tmux only expands \t in config-file strings, not in -F argv —
 # build tabs with $'\t' so sort/awk/fzf see a real delimiter.
@@ -162,23 +166,37 @@ emit() {
             }' <(ps -eo pid=,ppid=,comm=) -
 }
 
+HEADER_ALL=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
+HEADER_AGENTS=' ↑↓ select · ⏎ jump · esc cancel'
+
 if [[ "${1:-}" == "--emit" ]]; then
     query="${2:-}"
-    filter="${3:-all}"
+    filter="all"
+    if [[ -n "${3:-}" && -f "$(state_file "$3")" ]]; then
+        filter=$(cat "$(state_file "$3")")
+    fi
     if [[ -z "$query" ]]; then emit tree "$filter"; else emit flat "$filter"; fi
     exit 0
 fi
 
-HEADER_ALL=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
-HEADER_AGENTS=' ↑↓ select · ⏎ jump · esc cancel'
-
 # Inside the popup fzf owns the keyboard, so Option+A / Option+S switch views
-# via fzf transform actions (updating header, reload filter, and nav keys).
+# via fzf transform actions backed by a PID-keyed mode file.
 if [[ "${1:-}" == "--switch" ]]; then
-    if [[ "${2:-all}" == "only" ]]; then
-        printf 'change-header(%s)+unbind(alt-s)+rebind(change:reload(%s --emit "$FZF_QUERY" only))+reload(%s --emit "$FZF_QUERY" only)\n' "$HEADER_AGENTS" "$SELF" "$SELF"
+    mode="${2:-all}"
+    printf '%s\n' "$mode" > "$(state_file "$3")"
+    if [[ "$mode" == "only" ]]; then
+        printf 'change-header(%s)+reload(%s --emit "$FZF_QUERY" %s)\n' "$HEADER_AGENTS" "$SELF" "$3"
     else
-        printf 'change-header(%s)+rebind(alt-s:down,alt-S:up,change:reload(%s --emit "$FZF_QUERY" all))+reload(%s --emit "$FZF_QUERY" all)\n' "$HEADER_ALL" "$SELF" "$SELF"
+        printf 'change-header(%s)+reload(%s --emit "$FZF_QUERY" %s)\n' "$HEADER_ALL" "$SELF" "$3"
+    fi
+    exit 0
+fi
+
+if [[ "${1:-}" == "--key-s" ]]; then
+    if [[ "$(cat "$(state_file "$2")" 2>/dev/null || true)" == "only" ]]; then
+        "$SELF" --switch all "$2"
+    else
+        printf 'down\n'
     fi
     exit 0
 fi
@@ -186,21 +204,22 @@ fi
 # `all` for Option+S, `only` for Option+A (--only).
 initial_filter="all"
 header="$HEADER_ALL"
-nav_bind='alt-s:down,alt-S:up'
 if [[ "${1:-}" == "--only" ]]; then
     initial_filter="only"
     header="$HEADER_AGENTS"
-    nav_bind="alt-s:transform($SELF --switch all),alt-S:up"
 fi
+STATE="$(state_file $$)"
+printf '%s\n' "$initial_filter" > "$STATE"
+trap 'rm -f "$STATE"' EXIT
 
 target=$(
     emit tree "$initial_filter" \
         | fzf --ansi --reverse --cycle --delimiter='\t' \
               --with-nth='4' \
               --prompt='❯ ' --pointer='▌' --info=hidden \
-              --bind="$nav_bind" \
-              --bind="alt-a:transform($SELF --switch only)" \
-              --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$initial_filter"')' \
+              --bind="alt-s:transform($SELF --key-s $$),alt-S:up" \
+              --bind="alt-a:transform($SELF --switch only $$)" \
+              --bind='change:reload('"$SELF"' --emit "$FZF_QUERY" '"$$"')' \
               --header="$header" \
               --preview='tmux capture-pane -ep -t {1}:{2}.{3} 2>/dev/null | tail -40' \
               --preview-window='right,55%,border-left' \
