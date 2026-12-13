@@ -166,8 +166,8 @@ emit() {
             }' <(ps -eo pid=,ppid=,comm=) -
 }
 
-HEADER_ALL=' ⌥s next · ⌥S prev · ⏎ jump · esc cancel'
-HEADER_AGENTS=' ↑↓ select · ⏎ jump · esc cancel'
+HEADER_ALL=' sessions · ↑↓ select · ⏎ jump · esc cancel'
+HEADER_AGENTS=' agents · ↑↓ select · ⏎ jump · esc cancel'
 
 if [[ "${1:-}" == "--emit" ]]; then
     query="${2:-}"
