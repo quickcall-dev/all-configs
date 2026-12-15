@@ -153,6 +153,21 @@ else
     warn "markdown-preview.nvim not installed — open nvim and run :Lazy sync"
 fi
 
+# Guard against Snacks image terminal probes hanging file-picker previews
+# with tmux extended-keys=always. The copied image.lua disables images in
+# tmux; verify the merged plugin options, not just the file contents.
+if [[ -n "${TMUX:-}" ]]; then
+    step "Verifying tmux picker safety"
+    picker_log="$(mktemp)"
+    if nvim --headless '+lua local ok, opts = pcall(function() local p = require("lazy.core.config").plugins["snacks.nvim"]; return require("lazy.core.plugin").values(p, "opts", false) end); if not ok or not opts or not opts.image or opts.image.enabled ~= false then vim.cmd("cquit 1") end' +qa >"$picker_log" 2>&1; then
+        ok "Snacks image probing disabled inside tmux (text previews preserved)"
+    else
+        warn "tmux picker safety check failed — inspect lua/plugins/image.lua before using Space Space"
+        tail -10 "$picker_log" || true
+    fi
+    rm -f "$picker_log"
+fi
+
 # Verify the environment nvim actually sees (rg, tree-sitter CLI, node)
 step "Verifying nvim environment"
 health_log="$(mktemp)"
