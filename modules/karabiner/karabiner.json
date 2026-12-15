@@ -196,7 +196,7 @@
                 },
                 "to": [
                   {
-                    "shell_command": "python3 /Users/sagar/.config/karabiner/karabiner_scripts/ardia_open.py 'https://web.whatsapp.com/' default"
+                    "shell_command": "open -b 'com.ardia.browser.app.hnpfjngllnobngcgfapefoaidbinmjnm'"
                   }
                 ],
                 "type": "basic"
