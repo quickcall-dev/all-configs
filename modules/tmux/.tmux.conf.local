@@ -74,13 +74,19 @@ setw -g monitor-activity off
 set -g bell-action none
 
 set -g status-position top
-# `always` (not `on`): with `on`, tmux only forwards extended keys to apps
-# that request them via tmux's own mechanism. pi/nvim request via the kitty
-# keyboard protocol, which `on` ignores — Shift+Enter would die at the tmux
-# boundary. `always` forwards CSI-u to every pane; see the S-Enter/S-Space/
-# S-BSpace guards below for the shell-side fallout.
+# Extended keys differ by tmux version:
+# - tmux >= 3.5: `always` forwards CSI-u to every pane (pi/nvim request via
+#   kitty protocol, which `on` ignores), so `extended-keys-format csi-u` and
+#   the pane_key_mode guards below handle shell fallout.
+# - tmux < 3.5 (e.g. Ubuntu's 3.4): `extended-keys-format` and
+#   `pane_key_mode` don't exist, and `on` already forwards CSI-u to apps
+#   that negotiate modifyOtherKeys (pi, nvim, Claude Code).
+%if #{>=:#{s/^[^0-9]+//:#{version}},3.5}
 set -g extended-keys always
 set -g extended-keys-format csi-u
+%else
+set -g extended-keys on
+%endif
 # macOS ncurses lacks xterm-ghostty terminfo (no Smulx), so tmux can't
 # detect that Ghostty supports modified keys — declare it explicitly.
 # Full replace (not `-a`): `.tmux.conf.local` is sourced on every reload and
@@ -173,13 +179,20 @@ bind -n M-Tab  switch-client -n
 bind -n M-BTab switch-client -p
 
 # ─── extended-keys fallout guards ─────────────────────────────────────
-# `extended-keys always` delivers S-Enter/S-Space/S-BSpace as CSI-u even
-# to plain shells, which don't understand them. Pass them through to panes
-# that requested extended keys (pi, nvim — pane_key_mode Ext*/Kitty*),
-# degrade to the plain key everywhere else.
+# Pass extended keys through to apps that understand them, and degrade to
+# the plain key in shells so CSI-u doesn't get half-eaten by readline.
+%if #{>=:#{s/^[^0-9]+//:#{version}},3.5}
+# pane_key_mode (Ext*/Kitty*) reports apps that requested extended keys.
 bind -T root S-Enter  if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-Enter'  'send-keys Enter'
 bind -T root S-Space  if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-Space'  'send-keys Space'
 bind -T root S-BSpace if -F '#{||:#{m:Ext*,#{pane_key_mode}},#{m:Kitty*,#{pane_key_mode}}}' 'send-keys S-BSpace' 'send-keys BSpace'
+%else
+# tmux < 3.4 lacks pane_key_mode; with `extended-keys on`, non-shell apps
+# that negotiated modifyOtherKeys receive CSI-u, while shells get plain keys.
+bind -T root S-Enter  if -F '#{m/ri:^(bash|zsh|sh|dash|fish|ksh)$,#{pane_current_command}}' 'send-keys Enter'  'send-keys S-Enter'
+bind -T root S-Space  if -F '#{m/ri:^(bash|zsh|sh|dash|fish|ksh)$,#{pane_current_command}}' 'send-keys Space'  'send-keys S-Space'
+bind -T root S-BSpace if -F '#{m/ri:^(bash|zsh|sh|dash|fish|ksh)$,#{pane_current_command}}' 'send-keys BSpace' 'send-keys S-BSpace'
+%endif
 
 # ─── Maximize pane ────────────────────────────────────────────────────
 unbind +
